@@ -2,35 +2,23 @@
 
 ## Overview
 
-AWS Automated Threat Lake is a cybersecurity data science project that simulates how a security operations team could collect logs, detect suspicious activity, and train machine learning models for threat detection.
-The project currently runs locally, but it is designed so the same pipeline can later be moved into AWS using services such as S3, Kinesis, Lambda, Firehose, Glue, EMR, Redshift, IAM, and CloudWatch.
+AWS Automated Threat Lake is a cybersecurity data science and cloud engineering project. It builds a threat detection pipeline that starts with log generation and ends with AWS-based analytics. The project has two layers. The first layer is a local data science pipeline for building and testing the detection logic. The second layer moves the workflow into AWS using a private S3 threat lake, Glue, Athena, Firehose, Kinesis, Lambda, and EMR Serverless.
 
 ## What This Project Does
 
-The project builds a local threat detection pipeline that:
-
-- generates synthetic enterprise security logs
-- detects suspicious activity with rule-based logic
-- creates machine learning feature tables
-- trains threat detection models
-- validates network intrusion detection with CICIDS2017
-- produces a consolidated model comparison report
-
-The synthetic data is used to model a full enterprise security environment. CICIDS2017 is used as a real benchmark dataset for network-flow intrusion detection.
+The local pipeline creates the core threat detection workflow. It generates synthetic enterprise logs, converts them into feature tables, trains several models, and compares the results. Then the AWS pipeline turns that workflow into a cloud-based threat lake. S3 stores the data, Glue catalogs it, and Athena is used for SQL analysis. Streaming data is handled with Firehose and Kinesis. Lambda detects risky streaming events, and EMR Serverless runs a Spark aggregation job over the S3 data.
 
 ## Data Sources
 
 ### Synthetic Enterprise Logs
 
-The synthetic generator creates authentication logs, network connection logs, and cloud/API activity. It also simulates users, admins, devices, departments, operating systems, normal behavior, benign false positives, and attack campaigns.
-
-The simulated attacks include brute force attempts, port scans, impossible travel, data exfiltration, and suspicious IAM activity.
+The synthetic generator creates a realistic mix of enterprise security activity. Some events look like normal employee behavior, while others represent suspicious authentication, network, or cloud API activity. The attack scenarios are based on common SOC use cases. They include brute force login behavior, impossible travel, port scanning, data exfiltration, and suspicious IAM activity.
 
 ### CICIDS2017
 
-CICIDS2017 is used as an external benchmark dataset for network intrusion detection. The project uses the `MachineLearningCSV` files and normalizes them into a cleaned network-flow dataset.
+CICIDS2017 is used as an external benchmark for network intrusion detection. The project uses the `MachineLearningCSV` files and normalizes them into a cleaned network-flow dataset.
 
-CICIDS2017 files should be placed in:
+Place the CICIDS2017 files here:
 
 ```text
 data/external/cicids2017/
@@ -54,17 +42,25 @@ aws-automated-threat-lake/
 │   └── sample_curated/
 │
 ├── docs/
-│   ├── project_scope.md
-│   └── limitations_and_validation.md
+│   ├── aws_deployment_steps.md
+│   ├── limitations_and_validation.md
+│   └── project_scope.md
+│
+├── infra/
+│   └── iam/
 │
 ├── models/
 ├── reports/
+├── sql/
 │
 ├── src/
+│   ├── aws_utils/
 │   ├── detection/
+│   ├── emr_jobs/
 │   ├── features/
 │   ├── generators/
 │   ├── ingestion/
+│   ├── lambda_functions/
 │   ├── ml/
 │   └── reporting/
 │
@@ -73,9 +69,9 @@ aws-automated-threat-lake/
 └── README.md
 ```
 
-## Main Pipeline
+## Local Pipeline
 
-The full local pipeline is:
+The local pipeline is the reproducible data science foundation for the project.
 
 ```text
 Synthetic log generation
@@ -91,21 +87,53 @@ Machine learning models
 Model comparison report
 ```
 
-The main entry point is:
+Run the full local pipeline with:
 
 ```bash
 python run_local_pipeline.py
 ```
 
+## AWS Architecture
+
+The AWS layer adds cloud storage, streaming ingestion, real-time detection, cataloging, SQL validation, and Spark processing.
+
+```text
+Batch analytics:
+local outputs → S3 → Glue → Athena
+```
+
+```text
+Streaming delivery:
+producer → Firehose → S3
+```
+
+```text
+Real-time detection:
+producer → Kinesis → Lambda → S3 alerts → Glue → Athena
+```
+
+```text
+Spark processing:
+S3 event features → EMR Serverless → S3 curated output → Glue → Athena
+```
+
+Redshift Serverless was explored as a warehouse layer. It was paused because the namespace and workgroup stayed in a long `MODIFYING` state. For this version, Athena is the active SQL analytics layer.
+
+For the full AWS walkthrough, see:
+
+```text
+docs/aws_deployment_steps.md
+```
+
 ## Machine Learning Approach
 
-The project trains three groups of models:
+The project trains three model groups.
 
-**Rule-assisted models** use engineered risk features which represent a practical security workflow where rules and machine learning work together.
+**Rule-assisted models** use engineered risk features. This represents a practical workflow where rules and machine learning support each other.
 
-**Behavior-only models** remove the obvious risk-score columns and rely more directly on activity patterns.
+**Behavior-only models** remove the obvious risk-score columns. These models rely more directly on activity patterns.
 
-**Benchmark models** use CICIDS2017 network-flow data to test intrusion detection performance on a real labeled dataset.
+**Benchmark models** use CICIDS2017 network-flow data. This gives the project a real labeled intrusion-detection benchmark.
 
 ## Current Results
 
@@ -130,7 +158,7 @@ Current F1 scores:
 | device_behavior_only_model | synthetic logs | device | behavior-only | 1.0000 |
 | cicids2017_network_intrusion_model | CICIDS2017 | network flow | benchmark | 0.9948 |
 
-These results should be interpreted carefully as the synthetic data contains clear attack patterns, so some models perform extremely well. The user-level models are more realistic because suspicious activity can be mixed with normal user behavior. CICIDS2017 provides a separate benchmark validation track.
+The synthetic dataset contains clear attack patterns, so some models perform extremely well. The user-level models are more realistic because suspicious behavior can be mixed with normal user behavior. CICIDS2017 provides a separate benchmark validation track.
 
 For a fuller discussion, see:
 
@@ -140,7 +168,7 @@ docs/limitations_and_validation.md
 
 ## Setup
 
-Create/sactivate a virtual environment:
+Create and activate a virtual environment:
 
 ```bash
 python -m venv .venv
@@ -166,7 +194,7 @@ pyarrow
 boto3
 ```
 
-## Running the Project
+## Running the Project Locally
 
 Run the full local pipeline:
 
@@ -174,21 +202,28 @@ Run the full local pipeline:
 python run_local_pipeline.py
 ```
 
-Or run individual steps:
+Individual scripts can also be run from the `src/` folder. The main pipeline script is the easiest way to reproduce the local outputs.
 
-```bash
-python src/generators/security_log_generator.py
-python src/detection/local_threat_detector.py
-python src/features/build_features.py
-python src/ingestion/ingest_cicids2017.py
-python src/ml/train_event_model.py
-python src/ml/train_entity_models.py
-python src/ml/train_behavior_only_models.py
-python src/ml/train_cicids2017_model.py
-python src/reporting/build_model_comparison_report.py
+## AWS Project Files
+
+The AWS work is organized into separate scripts and documentation.
+
+```text
+src/aws_utils/upload_to_s3.py
+src/aws_utils/stream_to_firehose.py
+src/aws_utils/stream_to_kinesis.py
+src/lambda_functions/lambda_function.py
+src/emr_jobs/department_hourly_risk_summary.py
+infra/iam/
+sql/
+docs/aws_deployment_steps.md
 ```
 
+The AWS deployment is not run by `run_local_pipeline.py`. It depends on AWS resources like buckets, IAM roles, crawlers, streams, Lambda configuration, Firehose delivery streams, and EMR Serverless applications.
+
 ## Key Outputs
+
+Important local outputs include:
 
 ```text
 data/sample_raw/security_events.jsonl
@@ -203,52 +238,21 @@ reports/model_comparison_report.csv
 models/*.joblib
 ```
 
-## AWS Implementation
+Important AWS outputs include S3 raw logs, streaming logs from Firehose, Lambda-generated streaming alerts, Glue tables, Athena query results, and the EMR Serverless department-hour risk summary.
 
-The project has an AWS deployment layer that extends the local pipeline into a cloud-based threat lake.
+## Project Status
 
-Current AWS components include:
+Completed work includes the local threat detection pipeline, model training, benchmark validation, AWS S3 setup, Glue cataloging, Athena validation, Firehose delivery, Kinesis and Lambda real-time detection, and EMR Serverless Spark processing.
 
-- a private S3 threat lake for raw, processed, and curated datasets
-- Glue crawlers and Data Catalog tables for S3 datasets
-- Athena validation queries for SQL-based security analysis
-- Firehose delivery for streaming logs into S3
-- Kinesis Data Streams for real-time event ingestion
-- Lambda detection for streaming threat alerts
-- EMR Serverless for Spark-based feature aggregation
-
-Redshift Serverless was explored as a warehouse layer, but it was paused because the namespace and workgroup remained in a long `MODIFYING` state. Athena is currently used as the active SQL analytics layer.
-
-For detailed AWS setup steps, service roles, crawlers, architecture notes, and validation queries, see:
+The deeper AWS setup notes are kept in:
 
 ```text
 docs/aws_deployment_steps.md
 ```
 
-## Project Status
-
-Current work completed:
-
-- synthetic enterprise log generation
-- rule-based local threat detection
-- feature engineering tables
-- CICIDS2017 ingestion
-- rule-assisted models
-- behavior-only models
-- CICIDS2017 benchmark model
-- consolidated model comparison report
-- limitations and validation documentation
-- private S3 threat lake setup
-- Glue Data Catalog crawlers
-- Athena SQL validation
-- Firehose streaming delivery
-- Kinesis and Lambda real-time detection
-- EMR Serverless Spark aggregation
-- AWS deployment documentation
-
 ## Future Work
 
-Future improvements include converting CSV datasets to Parquet, adding Terraform infrastructure as code, improving CloudWatch monitoring, creating QuickSight dashboards, adding automated cleanup scripts, and revisiting Redshift Serverless once the namespace/workgroup issue is resolved.
+Future improvements include converting CSV datasets to Parquet, adding Terraform infrastructure as code, improving CloudWatch monitoring, creating QuickSight dashboards, adding cleanup scripts, and revisiting Redshift Serverless once the namespace/workgroup issue is resolved.
 
 ## Large File Note
 
@@ -263,9 +267,11 @@ data/sample_processed/
 data/sample_curated/
 models/
 reports/
+lambda_realtime_detector.zip
 *.joblib
 *.csv
 *.jsonl
+*.zip
 ```
 
 To reproduce outputs, download CICIDS2017 separately and run:
