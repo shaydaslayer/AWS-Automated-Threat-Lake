@@ -163,6 +163,7 @@ scikit-learn
 joblib
 tabulate
 pyarrow
+boto3
 ```
 
 ## Running the Project
@@ -202,30 +203,33 @@ reports/model_comparison_report.csv
 models/*.joblib
 ```
 
-## AWS Plan
+## AWS Implementation
 
-The local pipeline is structured so it can later be deployed into AWS.
+The project has an AWS deployment layer that extends the local pipeline into a cloud-based threat lake.
 
-| Local Component | AWS Equivalent |
-|----------------|----------------|
-| synthetic log generator | Kinesis producer |
-| raw logs | S3 raw zone |
-| rule-based detector | Lambda |
-| feature scripts | Glue / EMR |
-| processed datasets | S3 processed and curated zones |
-| analytics tables | Redshift |
-| model artifacts | S3 models zone |
-| monitoring | CloudWatch |
-| permissions | IAM |
+Current AWS components include:
 
-The AWS version will stream events through Kinesis, land them in S3 with Firehose, process and catalog them with Glue and EMR, and load curated analytics tables into Redshift.
+- a private S3 threat lake for raw, processed, and curated datasets
+- Glue crawlers and Data Catalog tables for S3 datasets
+- Athena validation queries for SQL-based security analysis
+- Firehose delivery for streaming logs into S3
+- Kinesis Data Streams for real-time event ingestion
+- Lambda detection for streaming threat alerts
+- EMR Serverless for Spark-based feature aggregation
+
+Redshift Serverless was explored as a warehouse layer, but it was paused because the namespace and workgroup remained in a long `MODIFYING` state. Athena is currently used as the active SQL analytics layer.
+
+For detailed AWS setup steps, service roles, crawlers, architecture notes, and validation queries, see:
+
+```text
+docs/aws_deployment_steps.md
 
 ## Project Status
 
 Current work completed:
 
-- synthetic enterprise log generator
-- rule-based threat detection
+- synthetic enterprise log generation
+- rule-based local threat detection
 - feature engineering tables
 - CICIDS2017 ingestion
 - rule-assisted models
@@ -233,10 +237,17 @@ Current work completed:
 - CICIDS2017 benchmark model
 - consolidated model comparison report
 - limitations and validation documentation
+- private S3 threat lake setup
+- Glue Data Catalog crawlers
+- Athena SQL validation
+- Firehose streaming delivery
+- Kinesis and Lambda real-time detection
+- EMR Serverless Spark aggregation
+- AWS deployment documentation
 
 ## Future Work
 
-Next steps include building the local S3-style data lake layout, converting curated datasets to Parquet, creating AWS infrastructure, streaming events into Kinesis, running Lambda detection, processing data with Glue and EMR, and loading analytics tables into Redshift.
+Future improvements include converting CSV datasets to Parquet, adding Terraform infrastructure as code, improving CloudWatch monitoring, creating QuickSight dashboards, adding automated cleanup scripts, and revisiting Redshift Serverless once the namespace/workgroup issue is resolved.
 
 ## Large File Note
 
