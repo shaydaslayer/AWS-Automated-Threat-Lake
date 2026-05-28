@@ -1,0 +1,50 @@
+#python stuff
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+
+#editor/local tooling
+.vscode/
+.idea/
+.kiro/
+.apex/
+.workflow-state/
+
+#generated data
+data/external/
+data/sample_raw/
+data/sample_processed/
+data/sample_curated/
+data_lake/
+
+#models/reports
+models/
+reports/
+
+#large/generated data
+*.csv
+*.jsonl
+*.parquet
+*.joblib
+*.zip
+lambda_realtime_detector.zip
+
+#AWS/credentials
+.aws/
+*.pem
+*.key
+.env
+.env.*
+credentials
+config
+
+#os files
+.DS_Store
+Thumbs.db
+
+#logs
+*.log

@@ -1,0 +1,7 @@
+faker
+pandas
+python-dateutil
+scikit-learn
+joblib
+tabulate
+boto3

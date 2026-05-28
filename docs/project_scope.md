@@ -1,0 +1,9 @@
+# Cloud-Native Cybersecurity Threat Detection Platform
+
+This project builds a real-time cybersecurity analytics platform that ingests simulated enterprise security logs, detects suspicious behavior, stores raw/processed data in an AWS data lake, engineers threat features at scale, and loads analytics-ready results into Amazon Redshift.
+
+It focuses on authentication logs, network connection logs, and cloud/API activity logs. These event sources make it so that the system can detect realistic security threats. The first version of the platform will use rule-based detection. An example of this is repeated failed logins from the same user will be treated as a brute-force signal, logins from different countries within a short time window will be treated as impossible travel, and weirdly high outbound traffic will be treated as possible data exfiltration. These rules will create early alerts while also helping define the features for the machine learning stage.
+
+For this the data science layer will transform raw security events into behavioral features. These features could include things like failed login counts, unique source IP counts, country changes, suspicious destination ports, outbound traffic volume, missing MFA usage, and admin action frequency. A machine learning model will eventually use these features to classify events as benign or suspicious. The AWS architecture will use Amazon Kinesis Data Streams for real-time event ingestion, AWS Lambda for immediate detection logic, Amazon Data Firehose for delivering raw events into Amazon S3, AWS Glue for cataloging and ETL, Amazon EMR for Spark-based feature engineering, Amazon Redshift for analytics storage, and IAM for least-privilege access control.
+
+Finally the main goal is for the completed system to produce raw logs, cleaned datasets, curated feature tables, threat alerts, model predictions, and Redshift tables that can support dashboarding/security analysis.
