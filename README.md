@@ -55,7 +55,7 @@ aws-automated-threat-lake/
 │
 ├── docs/
 │   ├── project_scope.md
-│   └── limitations_and_validation.md
+│   └── limitations_and_validations.md
 │
 ├── models/
 ├── reports/
